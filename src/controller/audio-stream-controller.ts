@@ -66,7 +66,6 @@ class AudioStreamController
   private trackId: number = -1;
   private nextTrackId: number = -1;
   private waitingData: WaitingForPTSData | null = null;
-  private mainDetails: LevelDetails | null = null;
   private flushing: boolean = false;
   private bufferFlushed: boolean = false;
   private cachedTrackLoadedData: TrackLoadedData | null = null;
@@ -93,8 +92,7 @@ class AudioStreamController
   }
 
   private resetItem() {
-    this.mainDetails =
-      this.mainAnchor =
+    this.mainAnchor =
       this.mainFragLoading =
       this.bufferedTrack =
       this.switchingTrack =
@@ -136,6 +134,10 @@ class AudioStreamController
     hls.off(Events.INIT_PTS_FOUND, this.onInitPtsFound, this);
     hls.off(Events.FRAG_LOADING, this.onFragLoading, this);
     hls.off(Events.FRAG_BUFFERED, this.onFragBuffered, this);
+  }
+
+  private get mainDetails(): LevelDetails | null {
+    return this.hls?.latestLevelDetails || null;
   }
 
   // INIT_PTS_FOUND is triggered when the video track parsed in the stream-controller has a new PTS value
@@ -424,6 +426,10 @@ class AudioStreamController
       return;
     }
 
+    if (this.exceedsMaxBuffer(bufferInfo, maxBufLen, frag)) {
+      return;
+    }
+
     // Request audio segments up to one fragment ahead of main stream-controller
     let mainFragLoading = this.mainFragLoading?.frag || null;
     if (
@@ -527,7 +533,6 @@ class AudioStreamController
   }
 
   private onLevelLoaded(event: Events.LEVEL_LOADED, data: LevelLoadedData) {
-    this.mainDetails = data.details;
     const cachedTrackLoadedData = this.cachedTrackLoadedData;
     if (cachedTrackLoadedData) {
       this.cachedTrackLoadedData = null;

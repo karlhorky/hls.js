@@ -262,19 +262,27 @@ describe('AudioStreamController', function () {
       };
       return audioTrackData;
     };
+    const setLoadLevel = function (mainLoadedData: LevelLoadedData | null) {
+      sandbox
+        .stub(audioStreamController.hls, 'loadLevelObj')
+        .get(() => mainLoadedData?.levelInfo || null);
+      sandbox
+        .stub(audioStreamController.hls, 'latestLevelDetails')
+        .get(() =>
+          mainLoadedData ? cloneLevelDetails(mainLoadedData.details) : null,
+        );
+    };
 
     beforeEach(function () {
       sandbox.stub(audioStreamController, 'tick');
       sandbox.stub(audioStreamController.hls, 'trigger');
       mainLoadedData = getLevelLoadedData(0, 5);
       trackLoadedData = getTrackLoadedData(0, 5);
+      setLoadLevel(mainLoadedData);
     });
 
     it('should update the audio track LevelDetails from the track loaded data', function () {
       audioStreamController.levels = tracks;
-      audioStreamController.mainDetails = cloneLevelDetails(
-        mainLoadedData.details,
-      );
 
       audioStreamController.onAudioTrackLoaded(
         Events.AUDIO_TRACK_LOADED,
@@ -298,6 +306,8 @@ describe('AudioStreamController', function () {
     it('waits for main level details before emitting track updated', function () {
       audioStreamController.levels = tracks;
 
+      setLoadLevel(null);
+
       audioStreamController.onAudioTrackLoaded(
         Events.AUDIO_TRACK_LOADED,
         trackLoadedData,
@@ -307,6 +317,7 @@ describe('AudioStreamController', function () {
       expect(audioStreamController.tick).to.have.not.been.called;
       expect(audioStreamController.levels[0].details).to.be.undefined;
 
+      setLoadLevel(mainLoadedData);
       audioStreamController.onLevelLoaded(Events.LEVEL_LOADED, mainLoadedData);
 
       expect(audioStreamController.levels[0].details).to.equal(
@@ -328,9 +339,6 @@ describe('AudioStreamController', function () {
       // Audio track ends on DISCONTINUITY-SEQUENCE 1 (main ends at 0)
       trackLoadedData = getTrackLoadedData(7, 12, true);
       mainLoadedData = getLevelLoadedData(1, 6, true);
-      audioStreamController.mainDetails = cloneLevelDetails(
-        mainLoadedData.details,
-      );
 
       expect(trackLoadedData.details.endCC).to.equal(1);
       expect(audioStreamController.mainDetails.endCC).to.equal(0);
@@ -346,6 +354,7 @@ describe('AudioStreamController', function () {
 
       // Main update ending on DISCONTINUITY-SEQUENCE 1
       mainLoadedData = getLevelLoadedData(6, 11, true);
+      setLoadLevel(mainLoadedData);
 
       audioStreamController.onLevelLoaded(Events.LEVEL_LOADED, mainLoadedData);
 
@@ -369,10 +378,12 @@ describe('AudioStreamController', function () {
       trackLoadedData.details.live = mainLoadedData.details.live = true;
       trackLoadedData.details.updated = mainLoadedData.details.updated = true;
       // Main live details are present but expired (see LevelDetails `get expired()` and `get age()`)
-      audioStreamController.mainDetails = cloneLevelDetails({
+      const exipiredLoadedData = getLevelLoadedData(0, 4);
+      exipiredLoadedData.details = cloneLevelDetails({
         ...mainLoadedData.details,
         advancedDateTime: 1, // expired date time (must be > 0)
       });
+      setLoadLevel(exipiredLoadedData);
 
       audioStreamController.onAudioTrackLoaded(
         Events.AUDIO_TRACK_LOADED,
@@ -383,6 +394,7 @@ describe('AudioStreamController', function () {
       expect(audioStreamController.tick).to.have.not.been.called;
       expect(audioStreamController.levels[0].details).to.be.undefined;
 
+      setLoadLevel(mainLoadedData);
       // Main update - no longer expired
       audioStreamController.onLevelLoaded(Events.LEVEL_LOADED, mainLoadedData);
 
@@ -406,8 +418,6 @@ describe('AudioStreamController', function () {
       trackLoadedData = getTrackLoadedData(7, 12, true);
       mainLoadedData = getLevelLoadedData(1, 6, true);
 
-      audioStreamController.mainDetails = mainLoadedData.details;
-
       expect(trackLoadedData.details.endCC).to.equal(1);
       expect(audioStreamController.mainDetails.endCC).to.equal(0);
 
@@ -429,6 +439,7 @@ describe('AudioStreamController', function () {
         'audio start before sync',
       ).to.equal(0);
 
+      setLoadLevel(mainLoadedData);
       audioStreamController.onLevelLoaded(Events.LEVEL_LOADED, mainLoadedData);
 
       expect(
