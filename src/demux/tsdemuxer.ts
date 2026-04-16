@@ -1183,6 +1183,7 @@ function parsePES(stream: ElementaryStreamData, logger: ILogger): PES | null {
         pesDts = pesPts;
       }
     }
+    // console.log(`#6374 segment: pes dts: ${pesDts} pts: ${pesPts}`);
     pesHdrLen = frag[8];
     // 9 bytes : 6 bytes for PES header + 3 bytes for PES extension
     let payloadStartOffset = pesHdrLen + 9;

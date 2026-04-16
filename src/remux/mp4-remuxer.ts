@@ -814,6 +814,7 @@ export default class MP4Remuxer extends Logger implements Remuxer {
           VideoSample.key,
           mp4SampleDuration,
           mp4SampleLength,
+          // Math.min(5999, compositionTimeOffset),
           compositionTimeOffset,
         ),
       );
@@ -901,6 +902,17 @@ export default class MP4Remuxer extends Logger implements Remuxer {
       nb: outputSamples.length,
       dropped: track.dropped,
     };
+    const videoSamplesDuration = outputSamples.reduce(
+      (acc, sample) => acc + sample.duration,
+      0,
+    );
+    console.log(
+      `#6374 segment: timeOffset: ${timeOffset} baseDecodeTime: ${firstDTS} samples duration: ${videoSamplesDuration} input duration: ${inputDuration} (${
+        firstDTS
+      }-${
+        firstDTS + videoSamplesDuration
+      }) cts[0]=${outputSamples[0].cts} cts[${outputSamples.length - 1}]=${outputSamples[outputSamples.length - 1].cts} timescale: ${timeScale} dts: ${data.startDTS}-${data.endDTS} pts: ${data.startPTS}-${data.endPTS}`,
+    );
     track.samples = [];
     track.dropped = 0;
     return data;
